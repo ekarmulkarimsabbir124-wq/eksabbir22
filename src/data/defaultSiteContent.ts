@@ -149,13 +149,13 @@ export const PORTFOLIO_CATEGORIES: PortfolioCategory[] = [
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   brand: {
-    name: 'EK SABBIR',
+    name: 'EKRAMUL KARIM SABBIR',
     logoUrl: '',
     ownerName: 'Ekramul Karim Sabbir',
-    siteTitle: 'EK SABBIR — Ekramul Karim Sabbir | AI & Creative Portfolio',
+    siteTitle: 'EKRAMUL KARIM SABBIR — AI & Creative Portfolio',
     footerTagline: 'Creative Ideas. Smart Technology. Digital Innovation.',
     copyrightText: '© 2026 Ekramul Karim Sabbir. All Rights Reserved.',
-    footerNote: 'Designed with creativity and powered by technology.',
+    footerNote: 'Designed with creativity.',
   },
   hero: {
     eyebrow: "HELLO, I'M",

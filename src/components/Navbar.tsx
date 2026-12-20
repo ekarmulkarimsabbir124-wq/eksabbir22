@@ -94,13 +94,13 @@ export function Navbar({brandName, logoUrl}: NavbarProps) {
               className="h-8 w-auto max-w-[140px] object-contain"
             />
           ) : (
-            <span className="font-display text-[19px] font-bold tracking-[0.14em] text-white">
+            <span className="font-display text-[15px] font-bold tracking-[0.08em] text-white sm:text-[16px]">
               {brandName}
             </span>
           )}
         </a>
 
-        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-7">
+        <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-5 xl:gap-7">
           {NAV_LINKS.map((link) => {
             const isActive = activeId === link.id;
             return (
