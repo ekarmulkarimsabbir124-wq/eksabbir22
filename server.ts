@@ -50,8 +50,25 @@ const VALID_CATEGORIES = new Set<Exclude<PortfolioCategory, 'All Projects'>>([
 ]);
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const RATE_WINDOW_MS = 15 * 60 * 1000;
 const sessions = new Map<string, SessionRecord>();
 const authAttempts = new Map<string, {count: number; resetAt: number}>();
+const contactAttempts = new Map<string, {count: number; resetAt: number}>();
+
+// Periodically prune expired sessions and rate-limit records to prevent memory growth.
+const cleanupTimer = setInterval(() => {
+  const now = Date.now();
+  for (const [token, session] of sessions.entries()) {
+    if (session.expiresAt < now) sessions.delete(token);
+  }
+  for (const [key, entry] of authAttempts.entries()) {
+    if (entry.resetAt < now) authAttempts.delete(key);
+  }
+  for (const [key, entry] of contactAttempts.entries()) {
+    if (entry.resetAt < now) contactAttempts.delete(key);
+  }
+}, 5 * 60 * 1000);
+cleanupTimer.unref();
 
 function cloneDefaultContent(): SiteContent {
   return JSON.parse(JSON.stringify(DEFAULT_SITE_CONTENT)) as SiteContent;
@@ -143,6 +160,8 @@ function sanitizeUrl(val: unknown, fallback = ''): string {
   if (typeof val !== 'string') return fallback;
   const trimmed = val.trim();
   if (!trimmed) return '';
+  // Block ASCII control characters and backslashes that browsers may normalize unexpectedly.
+  if (/[\x00-\x1f\x7f\\]/.test(trimmed)) return '';
   if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
     return trimmed.slice(0, 500);
   }
@@ -350,16 +369,22 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
   next();
 }
 
-function checkRateLimit(req: Request, res: Response): boolean {
+function checkRateLimit(
+  req: Request,
+  res: Response,
+  bucket: Map<string, {count: number; resetAt: number}> = authAttempts,
+  maxRequests = 15,
+  message = 'Too many attempts. Please try again in a few minutes.'
+): boolean {
   const ip = req.ip || 'local';
   const now = Date.now();
-  const entry = authAttempts.get(ip);
+  const entry = bucket.get(ip);
   if (!entry || entry.resetAt < now) {
-    authAttempts.set(ip, {count: 1, resetAt: now + 15 * 60 * 1000});
+    bucket.set(ip, {count: 1, resetAt: now + RATE_WINDOW_MS});
     return true;
   }
-  if (entry.count >= 15) {
-    res.status(429).json({error: 'Too many attempts. Please try again in a few minutes.'});
+  if (entry.count >= maxRequests) {
+    res.status(429).json({error: message});
     return false;
   }
   entry.count += 1;
@@ -397,8 +422,32 @@ function detectImageExtension(buffer: Buffer): {ext: string; mime: string} | nul
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+
+  // Baseline defensive headers (omitting X-Frame-Options to preserve preview iframe embedding).
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    next();
+  });
+
   app.use(express.json({limit: '6mb'}));
+
+  // Return clean JSON errors on malformed JSON or oversized bodies instead of stack traces.
+  app.use((err: {status?: number; type?: string}, _req: Request, res: Response, next: NextFunction) => {
+    if (err?.type === 'entity.parse.failed') {
+      res.status(400).json({error: 'Invalid JSON request body.'});
+      return;
+    }
+    if (err?.type === 'entity.too.large' || err?.status === 413) {
+      res.status(413).json({error: 'Request payload is too large.'});
+      return;
+    }
+    next(err);
+  });
 
   // Public site content endpoint
   app.get('/api/site-content', (_req, res) => {
@@ -406,7 +455,7 @@ async function startServer() {
     res.json({content: store.content});
   });
 
-  // Public uploaded image serving with strict confinement & nosniff
+  // Public uploaded image serving with strict confinement, nosniff & sandboxed CSP
   app.get('/api/uploads/:filename', (req, res) => {
     const filename = req.params.filename;
     if (!/^[a-zA-Z0-9_-]+\.(png|jpe?g|webp|gif)$/.test(filename)) {
@@ -419,12 +468,24 @@ async function startServer() {
       return;
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     res.sendFile(resolved);
   });
 
-  // Public contact form submission
+  // Public contact form submission (rate-limited to prevent inbox flooding)
   app.post('/api/contact', (req, res) => {
+    if (
+      !checkRateLimit(
+        req,
+        res,
+        contactAttempts,
+        10,
+        'Too many messages sent. Please wait a few minutes and try again.'
+      )
+    ) {
+      return;
+    }
     const name = sanitizeText(req.body?.name, '', 120);
     const email = sanitizeText(req.body?.email, '', 160);
     const subject = sanitizeText(req.body?.subject, '', 160);
@@ -501,9 +562,20 @@ async function startServer() {
       hash,
       createdAt: new Date().toISOString(),
     };
-    const tempPath = `${AUTH_PATH}.${crypto.randomBytes(6).toString('hex')}.tmp`;
-    fs.writeFileSync(tempPath, JSON.stringify(authData, null, 2), {encoding: 'utf8', mode: 0o600});
-    fs.renameSync(tempPath, AUTH_PATH);
+    try {
+      // Exclusive file creation prevents concurrent first-run requests from overwriting credentials.
+      fs.writeFileSync(AUTH_PATH, JSON.stringify(authData, null, 2), {
+        encoding: 'utf8',
+        mode: 0o600,
+        flag: 'wx',
+      });
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'EEXIST') {
+        res.status(409).json({error: 'Admin account is already configured. Please sign in.'});
+        return;
+      }
+      throw err;
+    }
 
     const token = createSession(username);
     res.status(201).json({token, username});

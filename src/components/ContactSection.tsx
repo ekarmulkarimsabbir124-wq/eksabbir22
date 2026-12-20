@@ -138,22 +138,24 @@ export function ContactSection({section, prefillSubject}: ContactSectionProps) {
                 </div>
               </div>
 
-              {section.socials.length > 0 && (
+              {section.socials.filter((social) => /^https?:\/\//i.test(social.url)).length > 0 && (
                 <div className="mt-10 border-t border-[#262626] pt-8">
                   <p className="text-[12.5px] text-[#8f8f8f]">Social Profiles</p>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-2">
-                    {section.socials.map((social) => (
-                      <a
-                        key={social.id}
-                        href={social.url || '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group inline-flex items-center justify-between rounded-lg border border-[#262626] bg-[#101010] px-4 py-2.5 text-[14px] text-[#d4d4d4] transition-colors hover:border-white hover:text-white"
-                      >
-                        <span>{social.label}</span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-[#777777] transition-colors group-hover:text-white" />
-                      </a>
-                    ))}
+                    {section.socials
+                      .filter((social) => /^https?:\/\//i.test(social.url))
+                      .map((social) => (
+                        <a
+                          key={social.id}
+                          href={social.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="group inline-flex items-center justify-between rounded-lg border border-[#262626] bg-[#101010] px-4 py-2.5 text-[14px] text-[#d4d4d4] transition-colors hover:border-white hover:text-white"
+                        >
+                          <span>{social.label}</span>
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#777777] transition-colors group-hover:text-white" />
+                        </a>
+                      ))}
                   </div>
                 </div>
               )}

@@ -115,6 +115,12 @@ export function AdminPanel({content, onContentSaved, onExit}: AdminPanelProps) {
       const response = await fetch('/api/admin/messages', {
         headers: {Authorization: `Bearer ${authToken}`},
       });
+      if (response.status === 401) {
+        setToken(null);
+        setAdminUser('');
+        setAuthError('Session expired. Please sign in again.');
+        return;
+      }
       if (response.ok) {
         const data = await response.json();
         setMessages(Array.isArray(data.messages) ? data.messages : []);
@@ -201,6 +207,12 @@ export function AdminPanel({content, onContentSaved, onExit}: AdminPanelProps) {
         body: JSON.stringify({content: draft}),
       });
       const data = await response.json();
+      if (response.status === 401) {
+        setToken(null);
+        setAdminUser('');
+        setAuthError('Session expired. Please sign in again.');
+        return;
+      }
       if (!response.ok) {
         setSaveError(data?.error || 'Could not save changes.');
         return;
