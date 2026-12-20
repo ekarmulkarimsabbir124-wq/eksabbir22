@@ -149,10 +149,10 @@ export const PORTFOLIO_CATEGORIES: PortfolioCategory[] = [
 
 export const DEFAULT_SITE_CONTENT: SiteContent = {
   brand: {
-    name: 'EKRAMUL',
+    name: 'EK SABBIR',
     logoUrl: '',
     ownerName: 'Ekramul Karim Sabbir',
-    siteTitle: 'EKRAMUL — Ekramul Karim Sabbir | AI & Creative Portfolio',
+    siteTitle: 'EK SABBIR — Ekramul Karim Sabbir | AI & Creative Portfolio',
     footerTagline: 'Creative Ideas. Smart Technology. Digital Innovation.',
     copyrightText: '© 2026 Ekramul Karim Sabbir. All Rights Reserved.',
     footerNote: 'Designed with creativity and powered by technology.',
@@ -448,7 +448,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
     title: "Let's Work Together",
     description: "Have a project in mind? Let's create something amazing together.",
     email: 'ekarmulkarimsabbir.124@gmail.com',
-    location: 'Available Worldwide · Remote',
+    location: 'Tongi College Gate, Gazipur',
     socials: [
       {id: 'facebook', label: 'Facebook', url: 'https://facebook.com'},
       {id: 'instagram', label: 'Instagram', url: 'https://instagram.com'},
