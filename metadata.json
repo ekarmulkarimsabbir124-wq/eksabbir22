@@ -1,0 +1,6 @@
+{
+  "name": "Say hello! Portfolio",
+  "description": "Minimalist designer portfolio featuring Portfolio, Blog, About, and an interactive Say hey contact experience.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
